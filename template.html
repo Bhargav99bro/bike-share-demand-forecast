@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Capital Bikeshare · Forecast replay</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:6vh 5%;max-width:1080px;background:#eff2ed;color:#122f32;font:17px/1.5 system-ui}
+header,nav,.grid,.legend{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+header{font-size:13px;letter-spacing:2px;font-weight:700;border-bottom:1px solid #acbab4;padding-bottom:18px}
+h1{font-size:clamp(32px,6vw,62px);letter-spacing:-.05em;line-height:1.05;margin:36px 0 12px}
+p{margin:10px 0 24px}button,input{font:inherit;border:1px solid #95aaa4;border-radius:7px;padding:9px;background:white;color:inherit;cursor:pointer}
+button:hover{background:#d5e8da}section{background:#103638;color:#fff;border-radius:16px;padding:4%;margin:22px 0}
+strong{display:block;font-size:clamp(28px,5vw,49px);line-height:1.2;font-variant-numeric:tabular-nums}
+.grid div:first-child,.mint{color:#80f0bd}svg{width:100%;display:block;margin:20px 0 0}.legend{justify-content:flex-start;font-size:14px;gap:24px}
+#note{border-top:1px solid #497071;padding-top:16px;margin:18px 0 0}small{display:block}a{color:inherit}
+</style>
+<header><span>CAPITAL BIKESHARE</span><span>WASHINGTON, DC &nbsp; / &nbsp; 2012</span></header>
+<h1>Tomorrow’s bike rentals</h1>
+<p>Replay a one-day forecast. Each estimate uses only calendar facts and rentals through the previous day.</p>
+<nav><label>Target day &nbsp;<input id="day" type="date" min="2012-07-01" max="2012-12-31" value="2012-09-12"></label>
+<div><button id="prev" aria-label="Previous day">←</button> <button id="next" aria-label="Next day">→</button> <button id="worst">Largest miss</button></div></nav>
+<section aria-live="polite">
+<div class="grid"><div>Ridge forecast<strong id="pred"></strong></div><div>Recorded rentals<strong id="actual"></strong></div><div>Last week’s count<strong id="base"></strong></div></div>
+<svg viewBox="0 0 810 240" role="img" aria-label="Daily recorded and predicted rentals through selected date" id="plot"></svg>
+<div class="legend"><span class="mint">━ Ridge forecast</span><span>┄ Recorded rentals</span></div>
+<p id="note"></p></section>
+<b>Across 184 test days</b>
+<p id="summary"></p>
+<small>Historical replay only. Observed weather is used for review after the day ends. Data from <a href="https://doi.org/10.24432/C5W894">Hadi Fanaee-T, UCI Bike Sharing</a> (CC BY 4.0). Forecasts derived locally.</small>
+<script>
+const rows=__DATA__;
+const el=id=>document.getElementById(id), fmt=n=>Math.round(n).toLocaleString('en-US');
+function draw(i){
+ const r=rows[i], slice=rows.slice(Math.max(0,i-27),i+1);
+ el('day').value=r.day;
+ el('prev').disabled=i===0; el('next').disabled=i===rows.length-1;
+ for(const [id,n] of [['pred',r.ridge],['actual',r.actual],['base',r.baseline]]) el(id).textContent=fmt(n);
+ const x=j=>780-(slice.length-1-j)*26, y=n=>199-n/50;
+ let svg=[0,4000,8000].map(n=>`<path d="M60 ${y(n)} H790" stroke="#416365"/><text x="0" y="${y(n)+5}" fill="#c3d3ce">${fmt(n)}</text>`).join('');
+ for(const [key,color] of [['actual','white'],['ridge','#80f0bd']]){
+  const pts=slice.map((d,j)=>x(j)+','+y(d[key])).join(' ');
+  svg+=`<polyline fill="none" stroke="${color}" stroke-width="3" stroke-dasharray="${key==='actual'?'6 4':'none'}" points="${pts}"/><circle cx="780" cy="${y(r[key])}" r="5" fill="${color}"/>`;
+ }
+ el('plot').innerHTML=svg+`<text fill="white" x="60" y="230">${slice[0].day}</text><text fill="white" x="790" text-anchor="end" y="230">${r.day}</text>`;
+ el('note').textContent='Ridge '+(r.error>0?'over':'under')+'predicted by '+fmt(Math.abs(r.error))+' rentals. The weekly baseline missed by '+fmt(Math.abs(r.actual-r.baseline))+'. Observed weather class '+r.weather+'.';
+}
+const index=()=>rows.findIndex(r=>r.day===el('day').value);
+el('day').onchange=()=>{if(index()>=0) draw(index());else el('day').reportValidity()};
+el('prev').onclick=()=>draw(Math.max(0,index()-1));
+el('next').onclick=()=>draw(Math.min(rows.length-1,index()+1));
+el('worst').onclick=()=>draw(rows.reduce((a,r,i)=>Math.abs(r.error)>Math.abs(rows[a].error)?i:a,0));
+const mae=k=>rows.reduce((s,r)=>s+Math.abs(r[k]-r.actual),0)/rows.length;
+el('summary').textContent='Mean absolute error was '+fmt(mae('ridge'))+' rentals per day for ridge and '+fmt(mae('baseline'))+' for the weekly baseline.';
+draw(index());
+</script></html>
